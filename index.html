@@ -376,6 +376,15 @@
     .tabla-reportes th, .tabla-reportes td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.92em; }
     .tabla-reportes th { background: #FAF9F5; color: var(--ink-soft); font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.6px; }
 
+    /* ---------- Resumen de sierras ---------- */
+    .tabla-resumen { width: 100%; border-collapse: collapse; min-width: 620px; }
+    .tabla-resumen th, .tabla-resumen td { padding: 10px 14px; text-align: center; border-bottom: 1px solid var(--line); font-size: 0.92em; }
+    .tabla-resumen th:first-child, .tabla-resumen td:first-child { text-align: left; }
+    .tabla-resumen th { background: #FAF9F5; color: var(--ink-soft); font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.6px; }
+    .tabla-resumen td.col-total { font-weight: 700; }
+    .tabla-resumen td.col-baja { color: var(--ink-soft); }
+    .tabla-resumen tr.fila-total td { font-weight: 700; background: #FAF9F5; border-top: 2px solid var(--line); }
+
     /* ---------- Movimientos ---------- */
     .movs-controls { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
     .movs-controls input[type="text"], .movs-controls select {
@@ -592,6 +601,7 @@
         <button class="menu-lateral-close" onclick="toggleMenuLateral()" aria-label="Cerrar menú">&times;</button>
     </div>
     <button class="menu-item" id="menuItemManual" onclick="abrirManual()"><span class="menu-item-icon">📖</span>Manual de uso — Metal Duro</button>
+    <button class="menu-item" id="menuItemResumen" onclick="abrirResumen()"><span class="menu-item-icon">📋</span>Resumen de sierras</button>
     <button class="menu-item" id="menuItemReportes" onclick="abrirReportes()"><span class="menu-item-icon">📊</span>Reportes mensuales</button>
     <button class="menu-item" id="menuItemMovimientos" onclick="abrirMovimientos()"><span class="menu-item-icon">🧾</span>Movimientos</button>
 </div>
@@ -622,6 +632,20 @@
             <li>Buscá y marcá, sierra por sierra, todos los códigos que llegaron afilados.</li>
             <li>Con todas seleccionadas, presioná <strong>"Recibir"</strong>. Pasan automáticamente a Stock, disponibles para su uso.</li>
         </ol>
+    </div>
+</div>
+
+<div id="modalResumen" class="modal">
+    <div class="modal-content wide">
+        <button class="close-btn" onclick="cerrarModal('modalResumen')">&times;</button>
+        <h2 style="margin-top:0;">Resumen de sierras — Metal Duro</h2>
+        <p class="manual-intro">Cantidad de sierras por medida y cómo están repartidas. El total no incluye las dadas de baja.</p>
+        <div class="tabla-scroll">
+            <table class="tabla-resumen">
+                <thead><tr><th>Medida</th><th>Total</th><th>Stock / Listas</th><th>En máquina</th><th>Por afilar</th><th>En afilado</th><th>Dadas de baja</th></tr></thead>
+                <tbody id="tablaResumenBody"></tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -925,6 +949,7 @@
         document.getElementById('tabBtnMetal').style.display = permitidas.includes('metal') ? '' : 'none';
         document.getElementById('tabBtnDia').style.display = permitidas.includes('dia') ? '' : 'none';
         document.getElementById('menuItemManual').style.display = permitidas.includes('metal') ? '' : 'none';
+        document.getElementById('menuItemResumen').style.display = permitidas.includes('metal') ? '' : 'none';
         document.getElementById('menuItemReportes').style.display = puedeVerReportes() ? '' : 'none';
         document.getElementById('menuItemMovimientos').style.display = puedeVerMovimientos() ? '' : 'none';
         if (!permitidas.includes(tabActual)) cambiarTab(permitidas[0]);
@@ -993,6 +1018,11 @@
     function abrirManual() {
         toggleMenuLateral();
         document.getElementById('modalManual').style.display = 'flex';
+    }
+    function abrirResumen() {
+        toggleMenuLateral();
+        construirResumenSierras();
+        document.getElementById('modalResumen').style.display = 'flex';
     }
     function abrirReportes() {
         toggleMenuLateral();
@@ -1228,6 +1258,7 @@
         renderMetal();
         if (document.getElementById('modalMovimientos').style.display === 'flex') renderMovimientos();
         if (document.getElementById('modalReportes').style.display === 'flex') construirReporteMensualMetal();
+        if (document.getElementById('modalResumen').style.display === 'flex') construirResumenSierras();
     });
 
     dbRefDia.on('value', (snapshot) => {
@@ -1808,6 +1839,22 @@
         document.getElementById('movsVacio').style.display = mostrar.length === 0 ? 'block' : 'none';
         document.querySelector('.tabla-movimientos').style.display = mostrar.length === 0 ? 'none' : 'table';
         document.getElementById('movsNotaTruncado').style.display = truncado ? 'block' : 'none';
+    }
+
+    // --- RESUMEN DE SIERRAS (por medida y estado) ---
+    function construirResumenSierras() {
+        const cols = ['stock', 'uso', 'pendiente', 'afilar'];
+        const tot = { stock: 0, uso: 0, pendiente: 0, afilar: 0, baja: 0 };
+        let html = diametros.map(d => {
+            const c = { stock: 0, uso: 0, pendiente: 0, afilar: 0, baja: 0 };
+            (dbMetal[d] || []).forEach(p => { if (c[p.estado] !== undefined) c[p.estado]++; });
+            Object.keys(c).forEach(k => tot[k] += c[k]);
+            const total = cols.reduce((s, k) => s + c[k], 0);
+            return `<tr><td><b>${CTX.metal.nombreGrupo(d)}</b></td><td class="col-total">${total}</td><td>${c.stock}</td><td>${c.uso}</td><td>${c.pendiente}</td><td>${c.afilar}</td><td class="col-baja">${c.baja}</td></tr>`;
+        }).join('');
+        const totalGral = cols.reduce((s, k) => s + tot[k], 0);
+        html += `<tr class="fila-total"><td>TOTAL</td><td>${totalGral}</td><td>${tot.stock}</td><td>${tot.uso}</td><td>${tot.pendiente}</td><td>${tot.afilar}</td><td>${tot.baja}</td></tr>`;
+        document.getElementById('tablaResumenBody').innerHTML = html;
     }
 
     // --- REPORTES MENSUALES (solo Compras, solo Metal Duro) ---
