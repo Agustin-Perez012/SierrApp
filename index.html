@@ -376,6 +376,22 @@
     .tabla-reportes th, .tabla-reportes td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.92em; }
     .tabla-reportes th { background: #FAF9F5; color: var(--ink-soft); font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.6px; }
 
+    /* ---------- Gestión de usuarios ---------- */
+    .usr-nuevo { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .usr-nuevo input { flex: 1; min-width: 160px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; font-size: 0.92em; }
+    .usr-card { border: 1px solid var(--line); margin-bottom: 10px; background: var(--surface); }
+    .usr-card summary { padding: 12px 14px; cursor: pointer; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+    .usr-resumen { font-size: 0.8em; color: var(--ink-soft); }
+    .usr-body { padding: 4px 16px 16px; border-top: 1px solid var(--line); }
+    .usr-body h4 { margin: 16px 0 6px; font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ink-soft); }
+    .usr-body label.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9em; padding: 4px 0; cursor: pointer; }
+    .usr-body label.chk input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--steel); }
+    .usr-pass { padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; font-size: 0.92em; min-width: 200px; }
+    .usr-acciones { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .usr-acciones .btn-guardar { background: var(--steel); color: white; border: none; padding: 10px 18px; font-weight: 700; cursor: pointer; border-radius: 2px; }
+    .usr-acciones .btn-borrar { background: transparent; color: var(--baja); border: 1px solid var(--baja); padding: 10px 16px; font-weight: 700; cursor: pointer; border-radius: 2px; }
+    .usr-fijo { font-size: 0.82em; color: var(--ink-soft); font-style: italic; margin-top: 8px; }
+
     /* ---------- Resumen de sierras ---------- */
     .tabla-resumen { width: 100%; border-collapse: collapse; min-width: 620px; }
     .tabla-resumen th, .tabla-resumen td { padding: 10px 14px; text-align: center; border-bottom: 1px solid var(--line); font-size: 0.92em; }
@@ -545,8 +561,6 @@
         <p>Elegí tu usuario para continuar</p>
         <select id="loginUsuario" onchange="onCambioUsuarioLogin()">
             <option value="">Elegí usuario...</option>
-            <option value="Compras">Compras</option>
-            <option value="Mantenimiento">Mantenimiento</option>
             <option value="__otro__">Otro...</option>
         </select>
         <input type="text" id="loginUsuarioOtro" placeholder="Usuario" style="display:none;">
@@ -601,6 +615,7 @@
         <button class="menu-lateral-close" onclick="toggleMenuLateral()" aria-label="Cerrar menú">&times;</button>
     </div>
     <button class="menu-item" id="menuItemManual" onclick="abrirManual()"><span class="menu-item-icon">📖</span>Manual de uso — Metal Duro</button>
+    <button class="menu-item" id="menuItemUsuarios" onclick="abrirUsuarios()"><span class="menu-item-icon">👥</span>Usuarios</button>
     <button class="menu-item" id="menuItemResumen" onclick="abrirResumen()"><span class="menu-item-icon">📋</span>Resumen de sierras</button>
     <button class="menu-item" id="menuItemReportes" onclick="abrirReportes()"><span class="menu-item-icon">📊</span>Reportes mensuales</button>
     <button class="menu-item" id="menuItemMovimientos" onclick="abrirMovimientos()"><span class="menu-item-icon">🧾</span>Movimientos</button>
@@ -625,6 +640,8 @@
             <li>Una vez coordinado el retiro con el comisionista, seleccioná nuevamente las sierras y presioná <strong>"Enviar a afilar"</strong>.</li>
         </ol>
         <div class="manual-nota">📌 El botón "Remito de afilado" siempre junta TODO lo que esté en Preparado en ese momento, sin importar cuándo se preparó cada sierra. Los bultos y las firmas se completan a mano sobre el PDF impreso.</div>
+
+        <div class="manual-nota">🏭 Si tu usuario tiene habilitado el paso por máquina, las sierras en Stock muestran el botón <strong>"Poner en máquina"</strong> y, una vez ahí, <strong>"Preparar"</strong> las deja en Preparado. Se puede hacer también de a varias con "Seleccionar varias".</div>
 
         <h3>3. Recibir sierras afiladas</h3>
         <ol>
@@ -670,6 +687,21 @@
                 <tbody id="tablaReportesBody"></tbody>
             </table>
         </div>
+    </div>
+</div>
+
+<div id="modalUsuarios" class="modal">
+    <div class="modal-content wide">
+        <button class="close-btn" onclick="cerrarModal('modalUsuarios')">&times;</button>
+        <h2 style="margin-top:0;">Usuarios</h2>
+        <p class="manual-intro">Agregá usuarios, cambiá contraseñas y elegí qué puede hacer cada uno. Los cambios se aplican apenas guardás.</p>
+        <div class="usr-nuevo">
+            <input type="text" id="nuevoUsrNombre" placeholder="Nombre de usuario (ej: Martin)" maxlength="30">
+            <input type="text" id="nuevoUsrPass" placeholder="Contraseña" maxlength="40">
+            <button class="btn-registrar" onclick="agregarUsuarioUI()">+ Agregar usuario</button>
+        </div>
+        <div id="listaUsuarios"></div>
+        <div class="manual-nota">⚠ Las contraseñas se guardan tal cual (para que las puedas ver) y este sistema de usuarios funciona del lado del navegador: sirve para ordenar quién hace qué, no es seguridad fuerte.</div>
     </div>
 </div>
 
@@ -753,7 +785,7 @@
             </div>
             <button class="btn-csv" onclick="exportarCSV('metal')">⬇ Exportar CSV</button>
             <button class="btn-lote" id="btnModoLote" onclick="toggleModoLote('metal')">☐ Seleccionar varias</button>
-            <button class="btn-csv" onclick="descargarRemitoPendientes()">📄 Remito de afilado</button>
+            <button class="btn-csv" id="btnRemito" onclick="descargarRemitoPendientes()">📄 Remito de afilado</button>
 
             <div class="panel-registro" id="panelRegistroMetal">
                 <input type="text" id="nuevoCodigo" placeholder="Código (ej: 2045)">
@@ -930,32 +962,102 @@
     const dbRef = firebase.database().ref();             // metal duro: sigue en la raíz (datos existentes)
     const dbRefDia = firebase.database().ref('diamante'); // diamante: nodo aparte, no pisa nada de metal duro
 
-    // --- LOGIN (usuarios fijos, valida contraseña, identifica en el historial) ---
-    const CREDENCIALES_LOGIN = { 'Compras': 'A12PZ', 'Mantenimiento': 'MANT1975', 'Agustin': 'admin2026' };
-    const PERMISOS_LOGIN = { 'Compras': ['metal', 'dia'], 'Mantenimiento': ['metal', 'dia'], 'Agustin': ['metal', 'dia'] }; // qué pestañas VE cada usuario
-    const PERMISOS_EDICION = { 'Compras': ['metal', 'dia'], 'Mantenimiento': ['dia'], 'Agustin': ['metal', 'dia'] };         // en cuáles puede hacer MOVIMIENTOS
-    const PUEDE_VER_REPORTES = ['Compras', 'Agustin'];      // reportes mensuales (solo Metal Duro)
-    const PUEDE_VER_MOVIMIENTOS = ['Agustin'];   // log global de movimientos + anular (Metal Duro y Diamante)
+    // --- USUARIOS Y PERMISOS ---
+    // Los usuarios viven en Firebase (nodo "usuarios") y los gestiona Agustin desde el menú.
+    // Los de abajo son los valores iniciales mientras el nodo todavía no existe en la base.
+    const ADMIN_USER = 'Agustin';
+    const ACCIONES_METAL = [
+        { k: 'alta',             label: 'Registrar sierras nuevas' },
+        { k: 'stock>uso',        label: 'Poner en máquina (Stock → En máquina)',                    desde: 'stock',     hacia: 'uso',       btn: 'Poner en máquina' },
+        { k: 'stock>pendiente',  label: 'Preparar directo desde Stock (sin pasar por máquina)',     desde: 'stock',     hacia: 'pendiente', btn: 'Preparar' },
+        { k: 'uso>pendiente',    label: 'Preparar desde máquina (En máquina → Preparado)',          desde: 'uso',       hacia: 'pendiente', btn: 'Preparar' },
+        { k: 'pendiente>afilar', label: 'Enviar a afilar (Preparado → Afilando)',                   desde: 'pendiente', hacia: 'afilar',    btn: 'Enviar a afilar' },
+        { k: 'afilar>stock',     label: 'Recibir afiladas (Afilando → Stock)',                      desde: 'afilar',    hacia: 'stock',     btn: 'Recibir' },
+        { k: 'baja',             label: 'Dar de baja' },
+        { k: 'remito',           label: 'Descargar remito de afilado' }
+    ];
+    const TRANSICIONES_METAL = ACCIONES_METAL.filter(a => a.desde);
+    const TODAS_ACCIONES_METAL = ACCIONES_METAL.map(a => a.k);
+
+    const USUARIOS_DEFAULT = {
+        'Compras':       { pass: 'A12PZ',    tabs: ['metal', 'dia'], metal: ['alta', 'stock>pendiente', 'uso>pendiente', 'pendiente>afilar', 'afilar>stock', 'baja', 'remito'], dia: true,  reportes: true,  resumen: true, movimientos: false, usuarios: false },
+        'Mantenimiento': { pass: 'MANT1975', tabs: ['metal', 'dia'], metal: [],                                                                                                  dia: true,  reportes: false, resumen: true, movimientos: false, usuarios: false },
+        'Agustin':       { pass: 'admin2026', tabs: ['metal', 'dia'], metal: TODAS_ACCIONES_METAL,                                                                               dia: true,  reportes: true,  resumen: true, movimientos: true,  usuarios: true }
+    };
     const LOGIN_KEY = 'herramientas_usuario_activo';
+    const dbRefUsuarios = firebase.database().ref('usuarios');
+
+    function aLista(v) { return Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []); }
+    function escHtml(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+    function normalizarUsuario(nombre, u) {
+        u = u || {};
+        const r = {
+            pass: String(u.pass || ''),
+            tabs: aLista(u.tabs).filter(t => t === 'metal' || t === 'dia'),
+            metal: aLista(u.metal).filter(k => TODAS_ACCIONES_METAL.includes(k)),
+            dia: !!u.dia, reportes: !!u.reportes, resumen: !!u.resumen, movimientos: !!u.movimientos, usuarios: !!u.usuarios
+        };
+        if (r.tabs.length === 0) r.tabs = ['metal'];
+        if (nombre === ADMIN_USER) { // el admin no puede quedarse sin acceso
+            r.tabs = ['metal', 'dia']; r.metal = [...TODAS_ACCIONES_METAL];
+            r.dia = r.reportes = r.resumen = r.movimientos = r.usuarios = true;
+            if (!r.pass) r.pass = USUARIOS_DEFAULT[ADMIN_USER].pass;
+        }
+        return r;
+    }
+    function armarUsuarios(val) {
+        const base = (val && typeof val === 'object') ? val : USUARIOS_DEFAULT;
+        const out = {};
+        Object.keys(base).forEach(n => { out[n] = normalizarUsuario(n, base[n]); });
+        if (!out[ADMIN_USER]) out[ADMIN_USER] = normalizarUsuario(ADMIN_USER, USUARIOS_DEFAULT[ADMIN_USER]);
+        return out;
+    }
+    let USUARIOS = armarUsuarios(null);
+    let usuariosListos = false;
 
     function nombreActual() { return localStorage.getItem(LOGIN_KEY) || 'Sin identificar'; }
-    function tabsPermitidas() { return PERMISOS_LOGIN[nombreActual()] || ['metal', 'dia']; }
-    function puedeEditar(ctx) { return (PERMISOS_EDICION[nombreActual()] || ['metal', 'dia']).includes(ctx); }
-    function puedeVerReportes() { return PUEDE_VER_REPORTES.includes(nombreActual()); }
-    function puedeVerMovimientos() { return PUEDE_VER_MOVIMIENTOS.includes(nombreActual()); }
+    function usuarioActual() { return USUARIOS[localStorage.getItem(LOGIN_KEY)] || null; }
+    function tabsPermitidas() { const u = usuarioActual(); return u ? u.tabs : ['metal', 'dia']; }
+    function puedeAccionMetal(k) { const u = usuarioActual(); return !!u && u.metal.includes(k); }
+    function puedeEditar(ctx) { const u = usuarioActual(); if (!u) return false; return ctx === 'metal' ? u.metal.length > 0 : u.dia; }
+    function puedeDarBaja(ctx) { return ctx === 'metal' ? puedeAccionMetal('baja') : puedeEditar(ctx); }
+    function transicionValida(ctx, desde, hacia) {
+        if (ctx === 'metal') {
+            const t = TRANSICIONES_METAL.find(x => x.desde === desde && x.hacia === hacia);
+            return !!t && puedeAccionMetal(t.k);
+        }
+        return puedeEditar(ctx) && CTX[ctx].siguiente[desde] === hacia;
+    }
+    function puedeMover(ctx, desde, hacia) {
+        if (hacia === 'baja') return puedeDarBaja(ctx);
+        if (ctx === 'metal') return transicionValida('metal', desde, hacia);
+        return puedeEditar(ctx);
+    }
+    function transicionesDisponibles(ctx, estado) {
+        if (ctx === 'metal') return TRANSICIONES_METAL.filter(t => t.desde === estado && puedeAccionMetal(t.k));
+        const sig = CTX[ctx].siguiente[estado];
+        return (sig && puedeEditar(ctx)) ? [{ hacia: sig, btn: CTX[ctx].etiqueta[estado] }] : [];
+    }
+    function puedeVerReportes() { const u = usuarioActual(); return !!u && u.reportes; }
+    function puedeVerMovimientos() { const u = usuarioActual(); return !!u && u.movimientos; }
+    function puedeVerResumen() { const u = usuarioActual(); return !!u && u.resumen; }
+    function puedeGestionarUsuarios() { const u = usuarioActual(); return !!u && u.usuarios; }
 
     function aplicarPermisos() {
         const permitidas = tabsPermitidas();
         document.getElementById('tabBtnMetal').style.display = permitidas.includes('metal') ? '' : 'none';
         document.getElementById('tabBtnDia').style.display = permitidas.includes('dia') ? '' : 'none';
         document.getElementById('menuItemManual').style.display = permitidas.includes('metal') ? '' : 'none';
-        document.getElementById('menuItemResumen').style.display = permitidas.includes('metal') ? '' : 'none';
+        document.getElementById('menuItemResumen').style.display = puedeVerResumen() ? '' : 'none';
+        document.getElementById('menuItemUsuarios').style.display = puedeGestionarUsuarios() ? '' : 'none';
         document.getElementById('menuItemReportes').style.display = puedeVerReportes() ? '' : 'none';
         document.getElementById('menuItemMovimientos').style.display = puedeVerMovimientos() ? '' : 'none';
         if (!permitidas.includes(tabActual)) cambiarTab(permitidas[0]);
 
         const soloLecturaMetal = !puedeEditar('metal');
-        document.getElementById('panelRegistroMetal').style.display = soloLecturaMetal ? 'none' : '';
+        document.getElementById('panelRegistroMetal').style.display = puedeAccionMetal('alta') ? '' : 'none';
+        document.getElementById('btnRemito').style.display = puedeAccionMetal('remito') ? '' : 'none';
         document.getElementById('btnModoLote').style.display = soloLecturaMetal ? 'none' : '';
         document.getElementById('avisoSoloLecturaMetal').style.display = soloLecturaMetal ? 'block' : 'none';
         if (typeof renderMetal === 'function') renderMetal(); // re-pinta filas sin botones de acción si corresponde
@@ -963,11 +1065,13 @@
 
     function mostrarSesionActiva() {
         const u = localStorage.getItem(LOGIN_KEY);
-        if (u && CREDENCIALES_LOGIN[u]) {
+        if (u && USUARIOS[u]) {
             document.getElementById('sesionNombre').innerText = u;
             document.getElementById('loginOverlay').style.display = 'none';
             aplicarPermisos();
         } else {
+            // Si el usuario guardado ya no existe (lo borraron), se cierra la sesión.
+            if (u && usuariosListos) localStorage.removeItem(LOGIN_KEY);
             document.getElementById('loginOverlay').style.display = 'flex';
         }
     }
@@ -985,8 +1089,9 @@
         const err = document.getElementById('loginError');
 
         if (!u) { err.innerText = 'Elegí un usuario.'; err.style.display = 'block'; return; }
-        if (CREDENCIALES_LOGIN[u] !== pass) {
-            err.innerText = 'Contraseña incorrecta.';
+        if (!usuariosListos) { err.innerText = 'Conectando con el servidor… probá de nuevo en un segundo.'; err.style.display = 'block'; return; }
+        if (!USUARIOS[u] || USUARIOS[u].pass !== pass) {
+            err.innerText = 'Usuario o contraseña incorrectos.';
             err.style.display = 'block';
             document.getElementById('loginPass').value = '';
             return;
@@ -1045,6 +1150,7 @@
     // Junta TODAS las sierras que están hoy en "Preparado" (pendiente), sin importar
     // cuándo se prepararon, y arma un solo remito con todas.
     function descargarRemitoPendientes() {
+        if (!puedeAccionMetal('remito')) { toast('Tu usuario no puede descargar el remito.', 'error'); return; }
         const items = [];
         diametros.forEach(d => {
             (dbMetal[d] || []).forEach(s => {
@@ -1211,8 +1317,9 @@
 
     const CTX = {
         metal: {
-            // 'uso' queda como estado heredado (por si hay piezas viejas ahí), pero ya no
-            // forma parte del recorrido normal: de stock se pasa directo a "pendiente".
+            // 'uso' = "En máquina". Recorrido: stock → (uso) → pendiente → afilar → stock.
+            // El paso por máquina es opcional: cada usuario tiene habilitadas las transiciones que puede hacer
+            // (ver ACCIONES_METAL). Los botones salen de TRANSICIONES_METAL, no de "siguiente".
             estados: ['stock', 'uso', 'pendiente', 'afilar', 'baja'],
             grupos: () => diametros,
             getArr: (g) => dbMetal[g] || (dbMetal[g] = []),
@@ -1220,7 +1327,7 @@
             siguiente: { stock: 'pendiente', uso: 'pendiente', pendiente: 'afilar', afilar: 'stock' },
             etiqueta: { stock: 'Preparar', uso: 'Retirar', pendiente: 'Enviar a afilar', afilar: 'Recibir' },
             clase: { stock: 'stock', uso: 'uso', pendiente: 'pendiente', afilar: 'afilar', baja: 'baja' },
-            textoEstado: { stock: 'stock', uso: 'uso', pendiente: 'pendiente', afilar: 'afilar', baja: 'baja' },
+            textoEstado: { stock: 'stock', uso: 'en máquina', pendiente: 'pendiente', afilar: 'afilar', baja: 'baja' },
             contadorCampo: 'afilados',
             contadorOrigen: 'afilar',
             nombreGrupo: (g) => `${g}mm`,
@@ -1267,6 +1374,148 @@
         renderDia();
         if (document.getElementById('modalMovimientos').style.display === 'flex') renderMovimientos();
     });
+
+    // --- GESTIÓN DE USUARIOS (solo quien tenga el permiso "usuarios") ---
+    let usuariosAbiertos = new Set();
+    let listaUsuariosRender = [];
+
+    function poblarSelectLogin() {
+        const sel = document.getElementById('loginUsuario');
+        const actual = sel.value;
+        const nombres = Object.keys(USUARIOS).filter(n => !USUARIOS[n].usuarios).sort((a, b) => a.localeCompare(b));
+        sel.innerHTML = `<option value="">Elegí usuario...</option>` +
+            nombres.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('') +
+            `<option value="__otro__">Otro...</option>`;
+        if ([...sel.options].some(o => o.value === actual)) sel.value = actual;
+    }
+
+    function abrirUsuarios() {
+        if (!puedeGestionarUsuarios()) return;
+        toggleMenuLateral();
+        renderUsuarios();
+        document.getElementById('modalUsuarios').style.display = 'flex';
+    }
+
+    function resumenUsuario(u) {
+        const partes = [];
+        if (u.tabs.includes('metal')) partes.push(`Metal Duro: ${u.metal.length ? u.metal.length + ' acción' + (u.metal.length === 1 ? '' : 'es') : 'solo ver'}`);
+        if (u.tabs.includes('dia')) partes.push(`Diamante: ${u.dia ? 'puede mover' : 'solo ver'}`);
+        return partes.join(' · ');
+    }
+
+    function renderUsuarios() {
+        const nombres = Object.keys(USUARIOS).sort((a, b) => a === ADMIN_USER ? -1 : b === ADMIN_USER ? 1 : a.localeCompare(b));
+        listaUsuariosRender = nombres;
+        document.getElementById('listaUsuarios').innerHTML = nombres.map((n, i) => {
+            const u = USUARIOS[n];
+            const esAdmin = n === ADMIN_USER;
+            const dis = esAdmin ? 'disabled' : '';
+            const ck = (c) => c ? 'checked' : '';
+            const metalHtml = ACCIONES_METAL.map(a =>
+                `<label class="chk"><input type="checkbox" class="usr-metal" data-k="${a.k}" ${ck(u.metal.includes(a.k))} ${dis}> <span>${a.label}</span></label>`).join('');
+            const mods = [['reportes', 'Ver Reportes mensuales'], ['resumen', 'Ver Resumen de sierras'], ['movimientos', 'Ver Movimientos y anularlos'], ['usuarios', 'Gestionar usuarios']]
+                .map(([k, l]) => `<label class="chk"><input type="checkbox" class="usr-mod" data-k="${k}" ${ck(u[k])} ${dis}> <span>${l}</span></label>`).join('');
+            return `<details class="usr-card" data-n="${i}" ${usuariosAbiertos.has(n) ? 'open' : ''} ontoggle="marcarAbierto(${i}, this.open)">
+                <summary><b>${escHtml(n)}</b> <span class="usr-resumen">${esAdmin ? 'Administrador — acceso total' : escHtml(resumenUsuario(u))}</span></summary>
+                <div class="usr-body">
+                    <h4>Contraseña</h4>
+                    <input type="text" class="usr-pass" value="${escHtml(u.pass)}" maxlength="40">
+                    <h4>Pestañas que ve</h4>
+                    <label class="chk"><input type="checkbox" class="usr-tab" data-k="metal" ${ck(u.tabs.includes('metal'))} ${dis}> <span>🔧 Metal Duro</span></label>
+                    <label class="chk"><input type="checkbox" class="usr-tab" data-k="dia" ${ck(u.tabs.includes('dia'))} ${dis}> <span>💎 Diamante</span></label>
+                    <h4>Qué puede hacer en Metal Duro</h4>
+                    ${metalHtml}
+                    <h4>Diamante</h4>
+                    <label class="chk"><input type="checkbox" class="usr-dia" ${ck(u.dia)} ${dis}> <span>Puede hacer movimientos (si no, solo ve)</span></label>
+                    <h4>Módulos del menú</h4>
+                    ${mods}
+                    ${esAdmin ? '<div class="usr-fijo">El administrador siempre tiene acceso total; solo se puede cambiar su contraseña.</div>' : ''}
+                    <div class="usr-acciones">
+                        <button class="btn-guardar" onclick="guardarUsuarioUI(${i})">Guardar cambios</button>
+                        ${esAdmin ? '' : `<button class="btn-borrar" onclick="eliminarUsuarioUI(${i})">Eliminar usuario</button>`}
+                    </div>
+                </div>
+            </details>`;
+        }).join('');
+    }
+    function marcarAbierto(i, abierto) {
+        const n = listaUsuariosRender[i];
+        if (n === undefined) return;
+        if (abierto) usuariosAbiertos.add(n); else usuariosAbiertos.delete(n);
+    }
+
+    function persistirUsuarios(copiaPrevia, mensajeOk) {
+        return dbRefUsuarios.set(USUARIOS).then(() => { toast(mensajeOk); }).catch(err => {
+            USUARIOS = copiaPrevia;
+            renderUsuarios();
+            toast('No se pudo guardar: ' + (err && err.message ? err.message : 'error'), 'error');
+        });
+    }
+
+    function guardarUsuarioUI(i) {
+        if (!puedeGestionarUsuarios()) return;
+        const nombre = listaUsuariosRender[i];
+        if (!nombre) return;
+        const card = document.querySelector(`#listaUsuarios .usr-card[data-n="${i}"]`);
+        const pass = card.querySelector('.usr-pass').value.trim();
+        if (pass.length < 3) return toast('La contraseña debe tener al menos 3 caracteres.', 'error');
+        const tabs = [...card.querySelectorAll('.usr-tab')].filter(c => c.checked).map(c => c.dataset.k);
+        if (tabs.length === 0) return toast('Dejá al menos una pestaña habilitada.', 'error');
+        const copia = JSON.parse(JSON.stringify(USUARIOS));
+        const mod = {};
+        card.querySelectorAll('.usr-mod').forEach(c => { mod[c.dataset.k] = c.checked; });
+        USUARIOS[nombre] = normalizarUsuario(nombre, {
+            pass, tabs,
+            metal: [...card.querySelectorAll('.usr-metal')].filter(c => c.checked).map(c => c.dataset.k),
+            dia: card.querySelector('.usr-dia').checked,
+            reportes: mod.reportes, resumen: mod.resumen, movimientos: mod.movimientos, usuarios: mod.usuarios
+        });
+        persistirUsuarios(copia, `Usuario ${nombre} guardado`);
+    }
+
+    function agregarUsuarioUI() {
+        if (!puedeGestionarUsuarios()) return;
+        const nombre = document.getElementById('nuevoUsrNombre').value.trim();
+        const pass = document.getElementById('nuevoUsrPass').value.trim();
+        if (nombre.length < 2) return toast('Poné un nombre de usuario.', 'error');
+        if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 _-]+$/.test(nombre)) return toast('El nombre solo puede tener letras, números, espacios, _ y -.', 'error');
+        if (Object.keys(USUARIOS).some(n => n.toLowerCase() === nombre.toLowerCase())) return toast('Ya existe un usuario con ese nombre.', 'error');
+        if (pass.length < 3) return toast('La contraseña debe tener al menos 3 caracteres.', 'error');
+        const copia = JSON.parse(JSON.stringify(USUARIOS));
+        USUARIOS[nombre] = normalizarUsuario(nombre, { pass, tabs: ['metal'] });
+        usuariosAbiertos.add(nombre);
+        document.getElementById('nuevoUsrNombre').value = '';
+        document.getElementById('nuevoUsrPass').value = '';
+        persistirUsuarios(copia, `Usuario ${nombre} creado — marcá qué puede hacer y guardá`);
+    }
+
+    function eliminarUsuarioUI(i) {
+        if (!puedeGestionarUsuarios()) return;
+        const nombre = listaUsuariosRender[i];
+        if (!nombre || nombre === ADMIN_USER) return;
+        confirmar('Eliminar usuario', `¿Eliminar al usuario ${nombre}? Ya no va a poder ingresar. Su historial de movimientos se conserva.`, () => {
+            const copia = JSON.parse(JSON.stringify(USUARIOS));
+            delete USUARIOS[nombre];
+            usuariosAbiertos.delete(nombre);
+            cerrarModal('modalConfirm');
+            persistirUsuarios(copia, `Usuario ${nombre} eliminado`);
+        });
+    }
+
+    dbRefUsuarios.on('value', (snapshot) => {
+        USUARIOS = armarUsuarios(snapshot.val());
+        usuariosListos = true;
+        poblarSelectLogin();
+        mostrarSesionActiva();
+        if (document.getElementById('modalUsuarios').style.display === 'flex') renderUsuarios();
+    }, (err) => {
+        usuariosListos = true;
+        poblarSelectLogin();
+        mostrarSesionActiva();
+        toast('No se pudo leer la lista de usuarios; se usan los iniciales.', 'error');
+    });
+    // Si no hay conexión, a los 6 s se habilita el ingreso con los usuarios iniciales.
+    setTimeout(() => { if (!usuariosListos) { usuariosListos = true; poblarSelectLogin(); mostrarSesionActiva(); } }, 6000);
 
     // --- CAMBIO DE PESTAÑA ---
     function cambiarTab(tab) {
@@ -1345,7 +1594,7 @@
     }
 
     function agregarSierra() {
-        if (!puedeEditar('metal')) { toast('Tu usuario no puede hacer cambios acá.', 'error'); return; }
+        if (!puedeAccionMetal('alta')) { toast('Tu usuario no puede hacer cambios acá.', 'error'); return; }
         const codInput = document.getElementById('nuevoCodigo');
         const cod = codInput.value.trim().toUpperCase();
         const estadoInic = document.getElementById('nuevoEstado').value;
@@ -1428,7 +1677,8 @@
 
     // --- MOVIMIENTOS (genérico para ambos contextos) ---
     function moverGenerico(ctx, grupo, cod, nuevoEstado) {
-        if (!puedeEditar(ctx)) { toast('Tu usuario no puede hacer cambios acá.', 'error'); return; }
+        const pz = buscarPieza(ctx, grupo, cod);
+        if (!pz || !puedeMover(ctx, pz.estado, nuevoEstado)) { toast('Tu usuario no puede hacer este cambio.', 'error'); return; }
         if (nuevoEstado === 'baja') {
             const nombreG = CTX[ctx].nombreGrupo(grupo);
             confirmar(
@@ -1445,6 +1695,7 @@
         const cfg = CTX[ctx];
         const p = buscarPieza(ctx, grupo, cod);
         if (!p) return;
+        if (!puedeMover(ctx, p.estado, nuevoEstado)) { cerrarModal('modalConfirm'); toast('Tu usuario no puede hacer este cambio.', 'error'); return; }
 
         const estadoAnterior = p.estado;
         const contadorAntes = p[cfg.contadorCampo] || 0;
@@ -1593,19 +1844,18 @@
         if (estados.size === 1) {
             const est = [...estados][0];
             if (ctx === 'dia' && est === 'afilando') {
-                botones += `<button class="btn-lote-accion" style="background:var(--stock)" onclick="ejecutarLoteRecibirAfilando()">Recibir afiladas (${items.length})</button>`;
+                if (puedeEditar('dia')) botones += `<button class="btn-lote-accion" style="background:var(--stock)" onclick="ejecutarLoteRecibirAfilando()">Recibir afiladas (${items.length})</button>`;
             } else {
-                const siguiente = cfg.siguiente[est];
-                if (siguiente) {
-                    botones += `<button class="btn-lote-accion" style="background:var(--${cfg.clase[siguiente]})" onclick="ejecutarLote('${siguiente}')">${cfg.etiqueta[est]} (${items.length})</button>`;
-                }
+                transicionesDisponibles(ctx, est).forEach(t => {
+                    botones += `<button class="btn-lote-accion" style="background:var(--${cfg.clase[t.hacia]})" onclick="ejecutarLote('${t.hacia}')">${t.btn} (${items.length})</button>`;
+                });
             }
         } else {
-            hint = 'Hay estados distintos en la selección — solo se puede dar de baja en lote.';
+            hint = puedeDarBaja(ctx) ? 'Hay estados distintos en la selección — solo se puede dar de baja en lote.' : 'Hay estados distintos en la selección — elegí piezas en un mismo estado.';
         }
 
         const bajeables = items.filter(i => i.p.estado !== 'baja');
-        if (bajeables.length > 0) {
+        if (bajeables.length > 0 && puedeDarBaja(ctx)) {
             botones += `<button class="btn-lote-accion btn-lote-baja" style="background:var(--${cfg.clase.baja || 'baja'})" onclick="confirmarBajaLote()">Dar de baja (${bajeables.length})</button>`;
         }
         botones += `<button class="btn-lote-accion btn-lote-cancelar" onclick="limpiarSeleccion()">Cancelar</button>`;
@@ -1628,7 +1878,7 @@
         const gruposTocados = new Set();
         let n = 0;
         items.forEach(({ grupo, p }) => {
-            if (cfg.siguiente[p.estado] === nuevoEstado) {
+            if (transicionValida(ctx, p.estado, nuevoEstado)) {
                 const estadoAnterior = p.estado;
                 const contadorAntes = p[cfg.contadorCampo] || 0;
                 if (ctx === 'dia') {
@@ -1653,6 +1903,7 @@
     // Caso especial diamante: recibir en lote piezas que están "en afilado".
     // Cada una vuelve a SU PROPIO estado anterior (no todas al mismo).
     function ejecutarLoteRecibirAfilando() {
+        if (!puedeEditar('dia')) { toast('Tu usuario no puede hacer cambios acá.', 'error'); return; }
         const ctx = 'dia';
         const cfg = CTX.dia;
         const items = clavesSeleccion(ctx).filter(i => i.p.estado === 'afilando');
@@ -1674,7 +1925,7 @@
 
     function confirmarBajaLote() {
         const ctx = tabActual;
-        if (!puedeEditar(ctx)) { toast('Tu usuario no puede hacer cambios acá.', 'error'); return; }
+        if (!puedeDarBaja(ctx)) { toast('Tu usuario no puede hacer cambios acá.', 'error'); return; }
         const cfg = CTX[ctx];
         const items = clavesSeleccion(ctx).filter(i => i.p.estado !== 'baja');
         confirmar(
@@ -1947,13 +2198,12 @@
                 ${otras.map(e => `<option value="${e}">${cfg.textoEstado[e]}</option>`).join('')}
             </select>`;
         } else {
-            const siguiente = cfg.siguiente[p.estado];
-            if (siguiente) {
-                accionesHtml += `<button class="btn-sm" style="background:var(--${cfg.clase[siguiente]})" onclick="moverGenerico('${ctx}','${grupo}','${p.id}','${siguiente}')">${cfg.etiqueta[p.estado]}</button>`;
-            }
+            transicionesDisponibles(ctx, p.estado).forEach(t => {
+                accionesHtml += `<button class="btn-sm" style="background:var(--${cfg.clase[t.hacia]})" onclick="moverGenerico('${ctx}','${grupo}','${p.id}','${t.hacia}')">${t.btn}</button>`;
+            });
         }
 
-        if (puedeEditar(ctx) && p.estado !== 'baja') {
+        if (puedeDarBaja(ctx) && p.estado !== 'baja') {
             accionesHtml += `<button class="btn-sm" style="background:var(--${cfg.clase.baja || 'baja'})" onclick="moverGenerico('${ctx}','${grupo}','${p.id}','baja')">Baja</button>`;
         }
 
