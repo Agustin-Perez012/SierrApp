@@ -376,6 +376,15 @@
     .tabla-reportes th, .tabla-reportes td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.92em; }
     .tabla-reportes th { background: #FAF9F5; color: var(--ink-soft); font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.6px; }
 
+    /* ---------- Medidas y rangos ---------- */
+    .tabla-medidas { width: 100%; border-collapse: collapse; min-width: 560px; }
+    .tabla-medidas th, .tabla-medidas td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.9em; }
+    .tabla-medidas th { background: #FAF9F5; color: var(--ink-soft); font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.6px; }
+    .tabla-medidas input { width: 110px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; font-size: 0.95em; }
+    .tabla-medidas input:disabled { background: #F0EEE7; color: var(--ink-soft); }
+    .btn-quitar-medida { background: transparent; border: 1px solid var(--baja); color: var(--baja); padding: 6px 10px; font-size: 0.78em; font-weight: 700; cursor: pointer; border-radius: 2px; }
+    .btn-quitar-medida[disabled] { opacity: 0.35; cursor: not-allowed; }
+
     /* ---------- Gestión de usuarios ---------- */
     .usr-nuevo { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
     .usr-nuevo input { flex: 1; min-width: 160px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; font-size: 0.92em; }
@@ -615,6 +624,7 @@
         <button class="menu-lateral-close" onclick="toggleMenuLateral()" aria-label="Cerrar menú">&times;</button>
     </div>
     <button class="menu-item" id="menuItemManual" onclick="abrirManual()"><span class="menu-item-icon">📖</span>Manual de uso — Metal Duro</button>
+    <button class="menu-item" id="menuItemMedidas" onclick="abrirMedidas()"><span class="menu-item-icon">📏</span>Medidas y rangos</button>
     <button class="menu-item" id="menuItemUsuarios" onclick="abrirUsuarios()"><span class="menu-item-icon">👥</span>Usuarios</button>
     <button class="menu-item" id="menuItemResumen" onclick="abrirResumen()"><span class="menu-item-icon">📋</span>Resumen de sierras</button>
     <button class="menu-item" id="menuItemReportes" onclick="abrirReportes()"><span class="menu-item-icon">📊</span>Reportes mensuales</button>
@@ -687,6 +697,25 @@
                 <tbody id="tablaReportesBody"></tbody>
             </table>
         </div>
+    </div>
+</div>
+
+<div id="modalMedidas" class="modal">
+    <div class="modal-content wide">
+        <button class="close-btn" onclick="cerrarModal('modalMedidas')">&times;</button>
+        <h2 style="margin-top:0;">Medidas y rangos de códigos — Metal Duro</h2>
+        <p class="manual-intro">Cada medida reconoce los códigos que van de <b>Desde</b> (incluido) hasta <b>Hasta</b> (sin incluir). Ej: Desde 3200 y Hasta 3300 toma del 3200 al 3299. Si dejás "Hasta" vacío no tiene tope.</p>
+        <div class="tabla-scroll">
+            <table class="tabla-medidas">
+                <thead><tr><th>Medida (Ø mm)</th><th>Desde</th><th>Hasta (sin incluir)</th><th>Sierras cargadas</th><th></th></tr></thead>
+                <tbody id="tablaMedidasBody"></tbody>
+            </table>
+        </div>
+        <div class="usr-acciones">
+            <button class="btn-registrar" style="background:var(--steel);" onclick="agregarFilaMedida()">+ Agregar medida</button>
+            <button class="btn-guardar" onclick="guardarMedidas()">Guardar cambios</button>
+        </div>
+        <div class="manual-nota" style="margin-top:16px;">📌 Las sierras ya cargadas se quedan en su medida aunque cambies un rango: los rangos solo se usan para registrar sierras nuevas. Una medida con sierras cargadas no se puede quitar.</div>
     </div>
 </div>
 
@@ -980,9 +1009,9 @@
     const TODAS_ACCIONES_METAL = ACCIONES_METAL.map(a => a.k);
 
     const USUARIOS_DEFAULT = {
-        'Compras':       { pass: 'A12PZ',    tabs: ['metal', 'dia'], metal: ['alta', 'stock>pendiente', 'uso>pendiente', 'pendiente>afilar', 'afilar>stock', 'baja', 'remito'], dia: true,  reportes: true,  resumen: true, movimientos: false, usuarios: false },
-        'Mantenimiento': { pass: 'MANT1975', tabs: ['metal', 'dia'], metal: [],                                                                                                  dia: true,  reportes: false, resumen: true, movimientos: false, usuarios: false },
-        'Agustin':       { pass: 'admin2026', tabs: ['metal', 'dia'], metal: TODAS_ACCIONES_METAL,                                                                               dia: true,  reportes: true,  resumen: true, movimientos: true,  usuarios: true }
+        'Compras':       { pass: 'A12PZ',    tabs: ['metal', 'dia'], metal: ['alta', 'stock>pendiente', 'uso>pendiente', 'pendiente>afilar', 'afilar>stock', 'baja', 'remito'], dia: true,  reportes: true,  resumen: true, movimientos: false, usuarios: false, medidas: false },
+        'Mantenimiento': { pass: 'MANT1975', tabs: ['metal', 'dia'], metal: [],                                                                                                  dia: true,  reportes: false, resumen: true, movimientos: false, usuarios: false, medidas: false },
+        'Agustin':       { pass: 'admin2026', tabs: ['metal', 'dia'], metal: TODAS_ACCIONES_METAL,                                                                               dia: true,  reportes: true,  resumen: true, movimientos: true,  usuarios: true,  medidas: true }
     };
     const LOGIN_KEY = 'herramientas_usuario_activo';
     const dbRefUsuarios = firebase.database().ref('usuarios');
@@ -996,12 +1025,12 @@
             pass: String(u.pass || ''),
             tabs: aLista(u.tabs).filter(t => t === 'metal' || t === 'dia'),
             metal: aLista(u.metal).filter(k => TODAS_ACCIONES_METAL.includes(k)),
-            dia: !!u.dia, reportes: !!u.reportes, resumen: !!u.resumen, movimientos: !!u.movimientos, usuarios: !!u.usuarios
+            dia: !!u.dia, reportes: !!u.reportes, resumen: !!u.resumen, movimientos: !!u.movimientos, usuarios: !!u.usuarios, medidas: !!u.medidas
         };
         if (r.tabs.length === 0) r.tabs = ['metal'];
         if (nombre === ADMIN_USER) { // el admin no puede quedarse sin acceso
             r.tabs = ['metal', 'dia']; r.metal = [...TODAS_ACCIONES_METAL];
-            r.dia = r.reportes = r.resumen = r.movimientos = r.usuarios = true;
+            r.dia = r.reportes = r.resumen = r.movimientos = r.usuarios = r.medidas = true;
             if (!r.pass) r.pass = USUARIOS_DEFAULT[ADMIN_USER].pass;
         }
         return r;
@@ -1042,6 +1071,7 @@
     function puedeVerReportes() { const u = usuarioActual(); return !!u && u.reportes; }
     function puedeVerMovimientos() { const u = usuarioActual(); return !!u && u.movimientos; }
     function puedeVerResumen() { const u = usuarioActual(); return !!u && u.resumen; }
+    function puedeGestionarMedidas() { const u = usuarioActual(); return !!u && u.medidas; }
     function puedeGestionarUsuarios() { const u = usuarioActual(); return !!u && u.usuarios; }
 
     function aplicarPermisos() {
@@ -1051,6 +1081,7 @@
         document.getElementById('menuItemManual').style.display = permitidas.includes('metal') ? '' : 'none';
         document.getElementById('menuItemResumen').style.display = puedeVerResumen() ? '' : 'none';
         document.getElementById('menuItemUsuarios').style.display = puedeGestionarUsuarios() ? '' : 'none';
+        document.getElementById('menuItemMedidas').style.display = puedeGestionarMedidas() ? '' : 'none';
         document.getElementById('menuItemReportes').style.display = puedeVerReportes() ? '' : 'none';
         document.getElementById('menuItemMovimientos').style.display = puedeVerMovimientos() ? '' : 'none';
         if (!permitidas.includes(tabActual)) cambiarTab(permitidas[0]);
@@ -1313,7 +1344,26 @@
     // --- CONFIGURACIÓN POR CONTEXTO (metal duro vs diamante) ---
     let dbMetal = {};
     let dbDia = {};
-    const diametros = [520, 430, 380, 350, 200];
+    // Medidas de sierras y su rango de códigos (desde incluido, hasta sin incluir). Se guardan en Firebase (nodo "medidas")
+    // y las gestiona Agustin desde el menú. Estos son los valores mientras el nodo todavía no existe.
+    const MEDIDAS_DEFAULT = {
+        520: { desde: 2000, hasta: 3000 }, 430: { desde: 1000, hasta: 2000 }, 380: { desde: 500, hasta: 1000 },
+        350: { desde: 100,  hasta: 500 },  200: { desde: 3000, hasta: 3200 }, 160: { desde: 3200, hasta: 3300 }
+    };
+    function armarMedidas(val) {
+        const base = (val && typeof val === 'object' && Object.keys(val).length) ? val : MEDIDAS_DEFAULT;
+        const out = {};
+        Object.keys(base).forEach(k => {
+            const m = base[k], d = parseInt(k, 10);
+            if (!m || isNaN(d) || isNaN(Number(m.desde))) return;
+            out[d] = { desde: Number(m.desde), hasta: (m.hasta === null || m.hasta === undefined || m.hasta === '' || m.hasta === Infinity) ? Infinity : Number(m.hasta) };
+        });
+        return out;
+    }
+    function diametrosDe(medidas) { return Object.keys(medidas).map(Number).sort((a, b) => b - a); }
+    let MEDIDAS = armarMedidas(null);
+    let diametros = diametrosDe(MEDIDAS);
+    const dbRefMedidas = firebase.database().ref('medidas');
 
     const CTX = {
         metal: {
@@ -1413,7 +1463,7 @@
             const ck = (c) => c ? 'checked' : '';
             const metalHtml = ACCIONES_METAL.map(a =>
                 `<label class="chk"><input type="checkbox" class="usr-metal" data-k="${a.k}" ${ck(u.metal.includes(a.k))} ${dis}> <span>${a.label}</span></label>`).join('');
-            const mods = [['reportes', 'Ver Reportes mensuales'], ['resumen', 'Ver Resumen de sierras'], ['movimientos', 'Ver Movimientos y anularlos'], ['usuarios', 'Gestionar usuarios']]
+            const mods = [['reportes', 'Ver Reportes mensuales'], ['resumen', 'Ver Resumen de sierras'], ['movimientos', 'Ver Movimientos y anularlos'], ['usuarios', 'Gestionar usuarios'], ['medidas', 'Gestionar medidas y rangos de códigos']]
                 .map(([k, l]) => `<label class="chk"><input type="checkbox" class="usr-mod" data-k="${k}" ${ck(u[k])} ${dis}> <span>${l}</span></label>`).join('');
             return `<details class="usr-card" data-n="${i}" ${usuariosAbiertos.has(n) ? 'open' : ''} ontoggle="marcarAbierto(${i}, this.open)">
                 <summary><b>${escHtml(n)}</b> <span class="usr-resumen">${esAdmin ? 'Administrador — acceso total' : escHtml(resumenUsuario(u))}</span></summary>
@@ -1468,7 +1518,7 @@
             pass, tabs,
             metal: [...card.querySelectorAll('.usr-metal')].filter(c => c.checked).map(c => c.dataset.k),
             dia: card.querySelector('.usr-dia').checked,
-            reportes: mod.reportes, resumen: mod.resumen, movimientos: mod.movimientos, usuarios: mod.usuarios
+            reportes: mod.reportes, resumen: mod.resumen, movimientos: mod.movimientos, usuarios: mod.usuarios, medidas: mod.medidas
         });
         persistirUsuarios(copia, `Usuario ${nombre} guardado`);
     }
@@ -1517,6 +1567,77 @@
     // Si no hay conexión, a los 6 s se habilita el ingreso con los usuarios iniciales.
     setTimeout(() => { if (!usuariosListos) { usuariosListos = true; poblarSelectLogin(); mostrarSesionActiva(); } }, 6000);
 
+    // --- MEDIDAS Y RANGOS (solo quien tenga el permiso "medidas") ---
+    let medidasEdit = [];
+    function cantidadSierrasMedida(d) { return (dbMetal[d] || []).length; }
+    function cargarEditorMedidas() {
+        medidasEdit = diametros.map(d => ({
+            d: String(d), desde: String(MEDIDAS[d].desde),
+            hasta: MEDIDAS[d].hasta === Infinity ? '' : String(MEDIDAS[d].hasta), orig: true
+        }));
+    }
+    function abrirMedidas() {
+        if (!puedeGestionarMedidas()) return;
+        toggleMenuLateral();
+        cargarEditorMedidas();
+        renderEditorMedidas();
+        document.getElementById('modalMedidas').style.display = 'flex';
+    }
+    function renderEditorMedidas() {
+        document.getElementById('tablaMedidasBody').innerHTML = medidasEdit.map((m, i) => {
+            const n = m.orig ? cantidadSierrasMedida(m.d) : 0;
+            const bloqueada = n > 0;
+            return `<tr>
+                <td><input type="number" min="1" value="${escHtml(m.d)}" ${m.orig ? 'disabled' : ''} oninput="medidasEdit[${i}].d=this.value" placeholder="ej: 160"></td>
+                <td><input type="number" min="0" value="${escHtml(m.desde)}" oninput="medidasEdit[${i}].desde=this.value" placeholder="ej: 3200"></td>
+                <td><input type="number" min="0" value="${escHtml(m.hasta)}" oninput="medidasEdit[${i}].hasta=this.value" placeholder="sin tope"></td>
+                <td>${m.orig ? n : '—'}</td>
+                <td><button class="btn-quitar-medida" ${bloqueada ? 'disabled title="Tiene sierras cargadas"' : ''} onclick="quitarFilaMedida(${i})">Quitar</button></td>
+            </tr>`;
+        }).join('');
+    }
+    function agregarFilaMedida() { medidasEdit.push({ d: '', desde: '', hasta: '', orig: false }); renderEditorMedidas(); }
+    function quitarFilaMedida(i) {
+        const m = medidasEdit[i];
+        if (m && m.orig && cantidadSierrasMedida(m.d) > 0) return;
+        medidasEdit.splice(i, 1);
+        renderEditorMedidas();
+    }
+    function guardarMedidas() {
+        if (!puedeGestionarMedidas()) return;
+        const filas = [];
+        for (const m of medidasEdit) {
+            const d = Number(m.d), desde = Number(m.desde);
+            const hasta = String(m.hasta).trim() === '' ? Infinity : Number(m.hasta);
+            if (!Number.isInteger(d) || d < 1 || String(m.d).trim() === '') return toast('Cada medida necesita un número entero (ej: 160).', 'error');
+            if (!Number.isInteger(desde) || desde < 0 || String(m.desde).trim() === '') return toast(`Medida ${d}: completá "Desde" con un número entero.`, 'error');
+            if (hasta !== Infinity && (!Number.isInteger(hasta) || hasta <= desde)) return toast(`Medida ${d}: "Hasta" tiene que ser mayor que "Desde".`, 'error');
+            filas.push({ d, desde, hasta });
+        }
+        if (filas.length === 0) return toast('Tiene que haber al menos una medida.', 'error');
+        if (new Set(filas.map(f => f.d)).size !== filas.length) return toast('Hay una medida repetida.', 'error');
+        const faltantes = diametros.filter(d => cantidadSierrasMedida(d) > 0 && !filas.some(f => f.d === d));
+        if (faltantes.length) return toast(`No se puede quitar la medida ${faltantes[0]}: tiene sierras cargadas.`, 'error');
+        const orden = [...filas].sort((a, b) => a.desde - b.desde);
+        for (let i = 1; i < orden.length; i++) {
+            if (orden[i].desde < orden[i - 1].hasta) return toast(`Los rangos de ${orden[i - 1].d} y ${orden[i].d} se pisan.`, 'error');
+        }
+        const obj = {};
+        filas.forEach(f => { obj[f.d] = { desde: f.desde, hasta: f.hasta === Infinity ? null : f.hasta }; });
+        dbRefMedidas.set(obj).then(() => toast('Medidas guardadas')).catch(err => toast('No se pudo guardar: ' + (err && err.message ? err.message : 'error'), 'error'));
+    }
+
+    dbRefMedidas.on('value', (snapshot) => {
+        MEDIDAS = armarMedidas(snapshot.val());
+        diametros = diametrosDe(MEDIDAS);
+        diametros.forEach(d => { if (!dbMetal[d]) dbMetal[d] = []; });
+        if (filtroGrupo.metal && !diametros.includes(filtroGrupo.metal)) filtroGrupo.metal = null;
+        renderMetal();
+        if (document.getElementById('modalMedidas').style.display === 'flex') { cargarEditorMedidas(); renderEditorMedidas(); }
+        if (document.getElementById('modalResumen').style.display === 'flex') construirResumenSierras();
+        if (document.getElementById('modalMovimientos').style.display === 'flex') renderMovimientos();
+    });
+
     // --- CAMBIO DE PESTAÑA ---
     function cambiarTab(tab) {
         if (!tabsPermitidas().includes(tab)) return;
@@ -1535,13 +1656,12 @@
 
     // --- DETECCIÓN AUTOMÁTICA DE DIÁMETRO (solo metal duro) ---
     function obtenerDiametroPorCodigo(codigo) {
-        const num = parseInt(codigo.replace(/\D/g, ""));
+        const num = parseInt(String(codigo).replace(/\D/g, ""));
         if (isNaN(num)) return null;
-        if (num >= 3000) return 200;
-        if (num >= 2000) return 520;
-        if (num >= 1000) return 430;
-        if (num >= 500)  return 380;
-        if (num >= 100)  return 350;
+        for (const d of diametros) {
+            const m = MEDIDAS[d];
+            if (num >= m.desde && num < m.hasta) return d;
+        }
         return null;
     }
 
