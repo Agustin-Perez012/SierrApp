@@ -1,6 +1,6 @@
 {
-  "name": "Panel de Herramientas — Metal Duro / Diamante",
-  "short_name": "Herramientas",
+  "name": "Herramientas de corte — Muebles Orlandi",
+  "short_name": "Corte Orlandi",
   "description": "Control de stock, uso y afilado de sierras y herramientas de diamante",
   "start_url": "./index.html",
   "scope": "./",
