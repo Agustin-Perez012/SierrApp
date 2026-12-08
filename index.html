@@ -376,6 +376,19 @@
     .tabla-reportes th, .tabla-reportes td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.92em; }
     .tabla-reportes th { background: #FAF9F5; color: var(--ink-soft); font-size: 0.72em; text-transform: uppercase; letter-spacing: 0.6px; }
 
+    /* ---------- Seguimiento / datos de máquina ---------- */
+    .tabla-seg, .tabla-datosmaq { width: 100%; border-collapse: collapse; }
+    .tabla-seg { min-width: 680px; }
+    .tabla-datosmaq { min-width: 760px; }
+    .tabla-seg th, .tabla-seg td, .tabla-datosmaq th, .tabla-datosmaq td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.86em; vertical-align: top; }
+    .tabla-seg th, .tabla-datosmaq th { background: #FAF9F5; color: var(--ink-soft); font-size: 0.7em; text-transform: uppercase; letter-spacing: 0.6px; }
+    .tabla-datosmaq input[type="number"] { width: 90px; }
+    .tabla-datosmaq input[type="text"] { width: 100%; min-width: 150px; }
+    .tabla-datosmaq input, .tabla-datosmaq select { padding: 7px 9px; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; font-size: 0.95em; }
+    .seg-datos { font-size: 0.9em; }
+    .seg-falla { color: var(--baja); font-weight: 700; }
+    #segResultado h3 { margin: 18px 0 8px; font-size: 1.05em; }
+
     /* ---------- Medidas y rangos ---------- */
     .tabla-medidas { width: 100%; border-collapse: collapse; min-width: 560px; }
     .tabla-medidas th, .tabla-medidas td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.9em; }
@@ -624,6 +637,7 @@
         <button class="menu-lateral-close" onclick="toggleMenuLateral()" aria-label="Cerrar menú">&times;</button>
     </div>
     <button class="menu-item" id="menuItemManual" onclick="abrirManual()"><span class="menu-item-icon">📖</span>Manual de uso — Metal Duro</button>
+    <button class="menu-item" id="menuItemSeguimiento" onclick="abrirSeguimiento()"><span class="menu-item-icon">🔎</span>Seguimiento de sierras</button>
     <button class="menu-item" id="menuItemMedidas" onclick="abrirMedidas()"><span class="menu-item-icon">📏</span>Medidas y rangos</button>
     <button class="menu-item" id="menuItemUsuarios" onclick="abrirUsuarios()"><span class="menu-item-icon">👥</span>Usuarios</button>
     <button class="menu-item" id="menuItemResumen" onclick="abrirResumen()"><span class="menu-item-icon">📋</span>Resumen de sierras</button>
@@ -696,6 +710,42 @@
                 <thead><tr><th>Mes</th><th>Bajas</th><th>Afilados recibidos</th></tr></thead>
                 <tbody id="tablaReportesBody"></tbody>
             </table>
+        </div>
+    </div>
+</div>
+
+<div id="modalSeguimiento" class="modal">
+    <div class="modal-content wide">
+        <button class="close-btn" onclick="cerrarModal('modalSeguimiento')">&times;</button>
+        <h2 style="margin-top:0;">Seguimiento de sierras</h2>
+        <p class="manual-intro">Elegí un código y mirá todo lo que le pasó: movimientos, hojas cortadas y fallas.</p>
+        <div class="movs-controls">
+            <input type="text" id="segCodigo" list="segCodigos" placeholder="Código de la sierra (ej: 2045)" autocomplete="off" oninput="onInputSeguimiento()" onkeyup="if(event.key==='Enter')renderSeguimiento()">
+            <datalist id="segCodigos"></datalist>
+            <button class="btn-registrar" style="background:var(--steel);" onclick="renderSeguimiento()">Ver seguimiento</button>
+            <button class="btn-csv" id="btnSegPdf" style="display:none;" onclick="descargarSeguimientoPDF()">📄 Bajar PDF</button>
+        </div>
+        <div id="segResultado"></div>
+    </div>
+</div>
+
+<div id="modalDatosMaquina" class="modal">
+    <div class="modal-content wide">
+        <h2 style="margin-top:0;">Datos de máquina</h2>
+        <p class="manual-intro">Cargá lo que informó el operario al retirar la sierra de la máquina. Las hojas cortadas son obligatorias.</p>
+        <div id="dmCopiar" class="movs-controls" style="display:none;">
+            <input type="number" min="0" id="dmHojasTodas" placeholder="Hojas (mismo valor para todas)">
+            <button class="btn-csv" onclick="dmAplicarHojasATodas()">Aplicar a todas</button>
+        </div>
+        <div class="tabla-scroll">
+            <table class="tabla-datosmaq">
+                <thead><tr><th>Código</th><th>Medida</th><th>Hojas cortadas</th><th>¿Hubo falla?</th><th>Tipo de falla</th><th>Observación</th></tr></thead>
+                <tbody id="dmBody"></tbody>
+            </table>
+        </div>
+        <div class="usr-acciones">
+            <button class="btn-guardar" onclick="dmConfirmar()">Confirmar y preparar</button>
+            <button class="btn-csv" onclick="dmCancelar()">Cancelar</button>
         </div>
     </div>
 </div>
@@ -1009,9 +1059,9 @@
     const TODAS_ACCIONES_METAL = ACCIONES_METAL.map(a => a.k);
 
     const USUARIOS_DEFAULT = {
-        'Compras':       { pass: 'A12PZ',    tabs: ['metal', 'dia'], metal: ['alta', 'stock>pendiente', 'uso>pendiente', 'pendiente>afilar', 'afilar>stock', 'baja', 'remito'], dia: true,  reportes: true,  resumen: true, movimientos: false, usuarios: false, medidas: false },
-        'Mantenimiento': { pass: 'MANT1975', tabs: ['metal', 'dia'], metal: [],                                                                                                  dia: true,  reportes: false, resumen: true, movimientos: false, usuarios: false, medidas: false },
-        'Agustin':       { pass: 'admin2026', tabs: ['metal', 'dia'], metal: TODAS_ACCIONES_METAL,                                                                               dia: true,  reportes: true,  resumen: true, movimientos: true,  usuarios: true,  medidas: true }
+        'Compras':       { pass: 'A12PZ',    tabs: ['metal', 'dia'], metal: ['alta', 'stock>pendiente', 'uso>pendiente', 'pendiente>afilar', 'afilar>stock', 'baja', 'remito'], dia: true,  reportes: true,  resumen: true, movimientos: false, usuarios: false, medidas: false, seguimiento: true },
+        'Mantenimiento': { pass: 'MANT1975', tabs: ['metal', 'dia'], metal: [],                                                                                                  dia: true,  reportes: false, resumen: true, movimientos: false, usuarios: false, medidas: false, seguimiento: false },
+        'Agustin':       { pass: 'admin2026', tabs: ['metal', 'dia'], metal: TODAS_ACCIONES_METAL,                                                                               dia: true,  reportes: true,  resumen: true, movimientos: true,  usuarios: true,  medidas: true,  seguimiento: true }
     };
     const LOGIN_KEY = 'herramientas_usuario_activo';
     const dbRefUsuarios = firebase.database().ref('usuarios');
@@ -1025,12 +1075,12 @@
             pass: String(u.pass || ''),
             tabs: aLista(u.tabs).filter(t => t === 'metal' || t === 'dia'),
             metal: aLista(u.metal).filter(k => TODAS_ACCIONES_METAL.includes(k)),
-            dia: !!u.dia, reportes: !!u.reportes, resumen: !!u.resumen, movimientos: !!u.movimientos, usuarios: !!u.usuarios, medidas: !!u.medidas
+            dia: !!u.dia, reportes: !!u.reportes, resumen: !!u.resumen, movimientos: !!u.movimientos, usuarios: !!u.usuarios, medidas: !!u.medidas, seguimiento: !!u.seguimiento
         };
         if (r.tabs.length === 0) r.tabs = ['metal'];
         if (nombre === ADMIN_USER) { // el admin no puede quedarse sin acceso
             r.tabs = ['metal', 'dia']; r.metal = [...TODAS_ACCIONES_METAL];
-            r.dia = r.reportes = r.resumen = r.movimientos = r.usuarios = r.medidas = true;
+            r.dia = r.reportes = r.resumen = r.movimientos = r.usuarios = r.medidas = r.seguimiento = true;
             if (!r.pass) r.pass = USUARIOS_DEFAULT[ADMIN_USER].pass;
         }
         return r;
@@ -1071,6 +1121,7 @@
     function puedeVerReportes() { const u = usuarioActual(); return !!u && u.reportes; }
     function puedeVerMovimientos() { const u = usuarioActual(); return !!u && u.movimientos; }
     function puedeVerResumen() { const u = usuarioActual(); return !!u && u.resumen; }
+    function puedeVerSeguimiento() { const u = usuarioActual(); return !!u && u.seguimiento; }
     function puedeGestionarMedidas() { const u = usuarioActual(); return !!u && u.medidas; }
     function puedeGestionarUsuarios() { const u = usuarioActual(); return !!u && u.usuarios; }
 
@@ -1082,6 +1133,7 @@
         document.getElementById('menuItemResumen').style.display = puedeVerResumen() ? '' : 'none';
         document.getElementById('menuItemUsuarios').style.display = puedeGestionarUsuarios() ? '' : 'none';
         document.getElementById('menuItemMedidas').style.display = puedeGestionarMedidas() ? '' : 'none';
+        document.getElementById('menuItemSeguimiento').style.display = puedeVerSeguimiento() ? '' : 'none';
         document.getElementById('menuItemReportes').style.display = puedeVerReportes() ? '' : 'none';
         document.getElementById('menuItemMovimientos').style.display = puedeVerMovimientos() ? '' : 'none';
         if (!permitidas.includes(tabActual)) cambiarTab(permitidas[0]);
@@ -1463,7 +1515,7 @@
             const ck = (c) => c ? 'checked' : '';
             const metalHtml = ACCIONES_METAL.map(a =>
                 `<label class="chk"><input type="checkbox" class="usr-metal" data-k="${a.k}" ${ck(u.metal.includes(a.k))} ${dis}> <span>${a.label}</span></label>`).join('');
-            const mods = [['reportes', 'Ver Reportes mensuales'], ['resumen', 'Ver Resumen de sierras'], ['movimientos', 'Ver Movimientos y anularlos'], ['usuarios', 'Gestionar usuarios'], ['medidas', 'Gestionar medidas y rangos de códigos']]
+            const mods = [['reportes', 'Ver Reportes mensuales'], ['resumen', 'Ver Resumen de sierras'], ['movimientos', 'Ver Movimientos y anularlos'], ['usuarios', 'Gestionar usuarios'], ['medidas', 'Gestionar medidas y rangos de códigos'], ['seguimiento', 'Ver Seguimiento de sierras']]
                 .map(([k, l]) => `<label class="chk"><input type="checkbox" class="usr-mod" data-k="${k}" ${ck(u[k])} ${dis}> <span>${l}</span></label>`).join('');
             return `<details class="usr-card" data-n="${i}" ${usuariosAbiertos.has(n) ? 'open' : ''} ontoggle="marcarAbierto(${i}, this.open)">
                 <summary><b>${escHtml(n)}</b> <span class="usr-resumen">${esAdmin ? 'Administrador — acceso total' : escHtml(resumenUsuario(u))}</span></summary>
@@ -1518,7 +1570,7 @@
             pass, tabs,
             metal: [...card.querySelectorAll('.usr-metal')].filter(c => c.checked).map(c => c.dataset.k),
             dia: card.querySelector('.usr-dia').checked,
-            reportes: mod.reportes, resumen: mod.resumen, movimientos: mod.movimientos, usuarios: mod.usuarios, medidas: mod.medidas
+            reportes: mod.reportes, resumen: mod.resumen, movimientos: mod.movimientos, usuarios: mod.usuarios, medidas: mod.medidas, seguimiento: mod.seguimiento
         });
         persistirUsuarios(copia, `Usuario ${nombre} guardado`);
     }
@@ -1566,6 +1618,164 @@
     });
     // Si no hay conexión, a los 6 s se habilita el ingreso con los usuarios iniciales.
     setTimeout(() => { if (!usuariosListos) { usuariosListos = true; poblarSelectLogin(); mostrarSesionActiva(); } }, 6000);
+
+    // --- DATOS DE MÁQUINA (al retirar una sierra de máquina → Preparado) ---
+    const TIPOS_FALLA = ['Diente roto', 'Desgaste', 'Vibración', 'Quemado', 'Otra'];
+    let dmPendiente = null;
+    function requiereDatosMaquina(ctx, desde, hacia) { return ctx === 'metal' && desde === 'uso' && hacia === 'pendiente'; }
+
+    function pedirDatosMaquina(items, onOk) {
+        dmPendiente = { items, onOk };
+        document.getElementById('dmCopiar').style.display = items.length > 1 ? 'flex' : 'none';
+        document.getElementById('dmHojasTodas').value = '';
+        document.getElementById('dmBody').innerHTML = items.map((it, i) => `<tr>
+            <td><code>${escHtml(it.cod)}</code></td>
+            <td>${escHtml(CTX.metal.nombreGrupo(it.grupo))}</td>
+            <td><input type="number" min="0" step="1" id="dm_h_${i}" placeholder="0"></td>
+            <td><select id="dm_f_${i}" onchange="document.getElementById('dm_t_${i}').disabled = this.value !== 'si'"><option value="no">No</option><option value="si">Sí</option></select></td>
+            <td><select id="dm_t_${i}" disabled>${TIPOS_FALLA.map(t => `<option>${t}</option>`).join('')}</select></td>
+            <td><input type="text" id="dm_o_${i}" maxlength="200" placeholder="Opcional"></td>
+        </tr>`).join('');
+        document.getElementById('modalDatosMaquina').style.display = 'flex';
+        const primero = document.getElementById('dm_h_0'); if (primero) primero.focus();
+    }
+    function dmAplicarHojasATodas() {
+        const v = document.getElementById('dmHojasTodas').value;
+        if (v === '') return;
+        dmPendiente.items.forEach((_, i) => { document.getElementById(`dm_h_${i}`).value = v; });
+    }
+    function dmCancelar() { dmPendiente = null; cerrarModal('modalDatosMaquina'); }
+    function dmConfirmar() {
+        if (!dmPendiente) return;
+        const mapa = {};
+        for (let i = 0; i < dmPendiente.items.length; i++) {
+            const it = dmPendiente.items[i];
+            const hTxt = document.getElementById(`dm_h_${i}`).value.trim();
+            const hojas = Number(hTxt);
+            if (hTxt === '' || !Number.isInteger(hojas) || hojas < 0) return toast(`Sierra ${it.cod}: cargá las hojas cortadas (número entero).`, 'error');
+            const falla = document.getElementById(`dm_f_${i}`).value === 'si';
+            const datos = { hojas, falla, obs: document.getElementById(`dm_o_${i}`).value.trim() };
+            if (falla) datos.tipoFalla = document.getElementById(`dm_t_${i}`).value;
+            mapa[`${it.grupo}__${it.cod}`] = datos;
+        }
+        const cb = dmPendiente.onOk;
+        dmPendiente = null;
+        cerrarModal('modalDatosMaquina');
+        cb(mapa);
+    }
+
+    // --- SEGUIMIENTO DE SIERRAS (informe por código; funciona con cualquier sierra, nueva o con historial) ---
+    let segActual = null;
+    function buscarSierraPorCodigo(cod) {
+        const c = String(cod).trim().toUpperCase();
+        if (!c) return null;
+        for (const d of diametros) {
+            const p = (dbMetal[d] || []).find(x => String(x.id).toUpperCase() === c);
+            if (p) return { grupo: d, p };
+        }
+        return null;
+    }
+    function abrirSeguimiento() {
+        if (!puedeVerSeguimiento()) return;
+        toggleMenuLateral();
+        const codigos = [];
+        diametros.forEach(d => (dbMetal[d] || []).forEach(p => codigos.push(p.id)));
+        document.getElementById('segCodigos').innerHTML = codigos.sort().map(c => `<option value="${escHtml(c)}"></option>`).join('');
+        document.getElementById('segCodigo').value = '';
+        document.getElementById('segResultado').innerHTML = '';
+        document.getElementById('btnSegPdf').style.display = 'none';
+        segActual = null;
+        document.getElementById('modalSeguimiento').style.display = 'flex';
+    }
+    function onInputSeguimiento() {
+        if (buscarSierraPorCodigo(document.getElementById('segCodigo').value)) renderSeguimiento();
+    }
+    // Normaliza un evento (nuevo o viejo) para mostrarlo en el informe.
+    function vistaEventoSeg(e) {
+        const cfg = CTX.metal;
+        let texto;
+        if (e.id && e.estadoNuevo) {
+            const de = e.estadoAnterior ? ((cfg.textoEstado[e.estadoAnterior]) || e.estadoAnterior) : '—';
+            const a = cfg.textoEstado[e.estadoNuevo] || e.estadoNuevo;
+            texto = { tag: etiquetaTipoMov(e.tipo), tipo: e.tipo, desc: `${de} → ${a}`, pdf: `${etiquetaTipoMov(e.tipo)}: ${de} -> ${a}` };
+        } else {
+            texto = { tag: '', tipo: '', desc: e.msg || '', pdf: e.msg || '' };
+        }
+        const usuario = e.usuario || (/por\s+([^(]+?)(?:\s*\(lote|$)/.exec(e.msg || '') || [])[1]?.trim() || 'Sin identificar';
+        return { ...texto, usuario, fecha: e.fecha || '—', anulado: !!e.anulado, datos: e.datos || null };
+    }
+    function textoDatosSeg(d) {
+        if (!d) return '';
+        let t = `${d.hojas} hojas`;
+        if (d.falla) t += ` · Falla: ${d.tipoFalla || 'sí'}`;
+        if (d.obs) t += ` · "${d.obs}"`;
+        return t;
+    }
+
+    function renderSeguimiento() {
+        const cont = document.getElementById('segResultado');
+        const cod = document.getElementById('segCodigo').value;
+        const r = buscarSierraPorCodigo(cod);
+        if (!r) {
+            segActual = null;
+            document.getElementById('btnSegPdf').style.display = 'none';
+            cont.innerHTML = cod.trim() ? `<div class="empty-state"><div class="display">No encontré esa sierra</div><div>Revisá el código.</div></div>` : '';
+            return;
+        }
+        const { grupo, p } = r;
+        const eventos = (p.eventos || []).map(vistaEventoSeg);
+        const activos = eventos.filter(e => !e.anulado && e.datos);
+        const hojasTotal = activos.reduce((s, e) => s + (Number(e.datos.hojas) || 0), 0);
+        const ciclos = activos.length;
+        const promedio = ciclos ? Math.round(hojasTotal / ciclos) : null;
+        const fallas = activos.filter(e => e.datos.falla).length;
+        const estadoTxt = CTX.metal.textoEstado[p.estado] || p.estado;
+        segActual = { cod: p.id, grupo, estadoTxt, afilados: p.afilados || 0, hojasTotal, ciclos, promedio, fallas, eventos };
+
+        document.getElementById('btnSegPdf').style.display = '';
+        cont.innerHTML = `
+            <h3>Sierra ${escHtml(p.id)} — ${grupo} mm — <span class="tag tag-${CTX.metal.clase[p.estado] || 'baja'}">${escHtml(estadoTxt)}</span></h3>
+            <div class="reportes-stats">
+                <div class="reportes-stat"><span class="reportes-stat-value">${p.afilados || 0}</span><span class="reportes-stat-label">Veces afilada</span></div>
+                <div class="reportes-stat"><span class="reportes-stat-value">${hojasTotal}</span><span class="reportes-stat-label">Hojas cortadas (cargadas)</span></div>
+                <div class="reportes-stat"><span class="reportes-stat-value">${promedio === null ? '—' : promedio}</span><span class="reportes-stat-label">Promedio de hojas por ciclo</span></div>
+                <div class="reportes-stat"><span class="reportes-stat-value">${fallas}</span><span class="reportes-stat-label">Fallas registradas</span></div>
+            </div>
+            ${ciclos === 0 ? `<div class="manual-nota">Todavía no hay hojas cargadas para esta sierra. Se cargan cuando se la retira de máquina para prepararla; los movimientos anteriores se ven igual, pero sin ese dato.</div>` : ''}
+            <h3>Historial de movimientos</h3>
+            <div class="tabla-scroll">
+                <table class="tabla-seg">
+                    <thead><tr><th>Fecha</th><th>Movimiento</th><th>Usuario</th><th>Datos de máquina</th></tr></thead>
+                    <tbody>${eventos.map(e => `<tr class="${e.anulado ? 'fila-anulada' : ''}">
+                        <td>${escHtml(e.fecha)}</td>
+                        <td>${e.tag ? `<span class="tag-tipo-mov tipo-${e.tipo}">${e.tag}</span> ` : ''}${escHtml(e.desc)}${e.anulado ? ' <span class="tag-anulado">ANULADO</span>' : ''}</td>
+                        <td>${escHtml(e.usuario)}</td>
+                        <td class="seg-datos">${e.datos ? `🪚 <b>${escHtml(e.datos.hojas)}</b> hojas${e.datos.falla ? ` · <span class="seg-falla">⚠ ${escHtml(e.datos.tipoFalla || 'falla')}</span>` : ''}${e.datos.obs ? `<br><span class="sub-grupo">${escHtml(e.datos.obs)}</span>` : ''}` : ''}</td>
+                    </tr>`).join('')}</tbody>
+                </table>
+            </div>`;
+    }
+
+    function descargarSeguimientoPDF() {
+        if (!segActual) return;
+        const g = segActual;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+        doc.text(`Seguimiento de sierra ${g.cod}`, 14, 18);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+        doc.text(`Medida: ${g.grupo} mm   |   Estado actual: ${g.estadoTxt}   |   Emitido: ${new Date().toLocaleDateString('es-AR')}`, 14, 26);
+        doc.text(`Veces afilada: ${g.afilados}   |   Hojas cortadas (cargadas): ${g.hojasTotal}   |   Promedio por ciclo: ${g.promedio === null ? '-' : g.promedio}   |   Fallas: ${g.fallas}`, 14, 32);
+        doc.autoTable({
+            startY: 38,
+            head: [['Fecha', 'Movimiento', 'Usuario', 'Datos de maquina']],
+            body: g.eventos.map(e => [e.fecha, e.pdf + (e.anulado ? ' (ANULADO)' : ''), e.usuario, textoDatosSeg(e.datos)]),
+            styles: { fontSize: 8, cellPadding: 2 },
+            headStyles: { fillColor: [44, 62, 80] },
+            columnStyles: { 0: { cellWidth: 34 }, 2: { cellWidth: 26 } }
+        });
+        doc.save(`seguimiento_${g.cod}_${new Date().toISOString().slice(0, 10)}.pdf`);
+    }
 
     // --- MEDIDAS Y RANGOS (solo quien tenga el permiso "medidas") ---
     let medidasEdit = [];
@@ -1681,8 +1891,8 @@
         return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
     }
     // tipo: 'alta' | 'cambio' | 'baja' | 'anulacion'
-    function crearEvento(tipo, estadoAnterior, estadoNuevo, contadorAntes, msg) {
-        return {
+    function crearEvento(tipo, estadoAnterior, estadoNuevo, contadorAntes, msg, datos) {
+        const ev = {
             id: nuevoEventoId(),
             ts: Date.now(),
             fecha: new Date().toLocaleString(),
@@ -1694,6 +1904,8 @@
             anulado: false,
             msg
         };
+        if (datos) ev.datos = datos; // datos de máquina (hojas cortadas, fallas, observación)
+        return ev;
     }
     // Para eventos guardados ANTES de esta actualización (solo tenían {fecha, msg}):
     // reconstruye la fecha real a partir del texto que genera toLocaleString() en este navegador (DD/MM/AAAA, HH:mm:ss).
@@ -1808,14 +2020,19 @@
             );
             return;
         }
+        if (requiereDatosMaquina(ctx, pz.estado, nuevoEstado)) {
+            pedirDatosMaquina([{ grupo, cod }], (mapa) => ejecutarMovimientoGenerico(ctx, grupo, cod, nuevoEstado, mapa[`${grupo}__${cod}`]));
+            return;
+        }
         ejecutarMovimientoGenerico(ctx, grupo, cod, nuevoEstado);
     }
 
-    function ejecutarMovimientoGenerico(ctx, grupo, cod, nuevoEstado) {
+    function ejecutarMovimientoGenerico(ctx, grupo, cod, nuevoEstado, datos) {
         const cfg = CTX[ctx];
         const p = buscarPieza(ctx, grupo, cod);
         if (!p) return;
         if (!puedeMover(ctx, p.estado, nuevoEstado)) { cerrarModal('modalConfirm'); toast('Tu usuario no puede hacer este cambio.', 'error'); return; }
+        if (requiereDatosMaquina(ctx, p.estado, nuevoEstado) && !datos) { toast('Faltan los datos de máquina.', 'error'); return; }
 
         const estadoAnterior = p.estado;
         const contadorAntes = p[cfg.contadorCampo] || 0;
@@ -1833,7 +2050,7 @@
         p.estado = nuevoEstado;
         const textoNuevo = (cfg.textoEstado && cfg.textoEstado[nuevoEstado]) || nuevoEstado;
         const tipoEvento = nuevoEstado === 'baja' ? 'baja' : 'cambio';
-        p.eventos.push(crearEvento(tipoEvento, estadoAnterior, nuevoEstado, contadorAntes, `Cambiado a ${textoNuevo.toUpperCase()} por ${nombreActual()}`));
+        p.eventos.push(crearEvento(tipoEvento, estadoAnterior, nuevoEstado, contadorAntes, `Cambiado a ${textoNuevo.toUpperCase()} por ${nombreActual()}`, datos));
         cfg.guardarGrupo(grupo);
         cerrarModal('modalConfirm');
         toast(`${cod} → ${textoNuevo}`);
@@ -1990,15 +2207,24 @@
         renderTab(tabActual);
     }
 
-    function ejecutarLote(nuevoEstado) {
+    function ejecutarLote(nuevoEstado, mapaDatos) {
         const ctx = tabActual;
         if (!puedeEditar(ctx)) { toast('Tu usuario no puede hacer cambios acá.', 'error'); return; }
         const cfg = CTX[ctx];
         const items = clavesSeleccion(ctx);
+        if (!mapaDatos) {
+            const necesitan = items.filter(i => requiereDatosMaquina(ctx, i.p.estado, nuevoEstado) && transicionValida(ctx, i.p.estado, nuevoEstado));
+            if (necesitan.length) {
+                pedirDatosMaquina(necesitan.map(i => ({ grupo: i.grupo, cod: i.cod })), (m) => ejecutarLote(nuevoEstado, m));
+                return;
+            }
+        }
         const gruposTocados = new Set();
         let n = 0;
         items.forEach(({ grupo, p }) => {
             if (transicionValida(ctx, p.estado, nuevoEstado)) {
+                const datosMaq = mapaDatos ? mapaDatos[`${grupo}__${p.id}`] : undefined;
+                if (requiereDatosMaquina(ctx, p.estado, nuevoEstado) && !datosMaq) return; // sin datos no se mueve
                 const estadoAnterior = p.estado;
                 const contadorAntes = p[cfg.contadorCampo] || 0;
                 if (ctx === 'dia') {
@@ -2009,7 +2235,7 @@
                 p.estado = nuevoEstado;
                 const textoNuevo = (cfg.textoEstado && cfg.textoEstado[nuevoEstado]) || nuevoEstado;
                 const tipoEvento = nuevoEstado === 'baja' ? 'baja' : 'cambio';
-                p.eventos.push(crearEvento(tipoEvento, estadoAnterior, nuevoEstado, contadorAntes, `Cambiado a ${textoNuevo.toUpperCase()} por ${nombreActual()} (lote de ${items.length})`));
+                p.eventos.push(crearEvento(tipoEvento, estadoAnterior, nuevoEstado, contadorAntes, `Cambiado a ${textoNuevo.toUpperCase()} por ${nombreActual()} (lote de ${items.length})`, datosMaq));
                 gruposTocados.add(grupo);
                 n++;
             }
@@ -2175,7 +2401,7 @@
         if (e.id && e.estadoNuevo) {
             const de = e.estadoAnterior ? ((cfg.textoEstado && cfg.textoEstado[e.estadoAnterior]) || e.estadoAnterior) : '—';
             const a = (cfg.textoEstado && cfg.textoEstado[e.estadoNuevo]) || e.estadoNuevo;
-            movimientoHtml = `<span class="tag-tipo-mov tipo-${it.tipo}">${etiquetaTipoMov(it.tipo)}</span> ${de} → ${a}`;
+            movimientoHtml = `<span class="tag-tipo-mov tipo-${it.tipo}">${etiquetaTipoMov(it.tipo)}</span> ${de} → ${a}` + (e.datos ? ` <span class="sub-grupo">· 🪚 ${escHtml(e.datos.hojas)} hojas${e.datos.falla ? ' · ⚠ ' + escHtml(e.datos.tipoFalla || 'falla') : ''}</span>` : '');
         } else {
             movimientoHtml = e.msg || '';
         }
