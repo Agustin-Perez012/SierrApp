@@ -387,6 +387,10 @@
     .tabla-datosmaq input, .tabla-datosmaq select { padding: 7px 9px; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; font-size: 0.95em; }
     .seg-datos { font-size: 0.9em; }
     .seg-falla { color: var(--baja); font-weight: 700; }
+    .seg-lote { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 0.88em; color: var(--ink-soft); margin-bottom: 6px; }
+    .seg-lote select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; font-family: inherit; }
+    .tag-seg { font-size: 0.85em; cursor: help; }
+    .btn-seg-toggle { margin-left: 10px; vertical-align: middle; }
     #segResultado h3 { margin: 18px 0 8px; font-size: 1.05em; }
 
     /* ---------- Medidas y rangos ---------- */
@@ -725,6 +729,12 @@
             <button class="btn-registrar" style="background:var(--steel);" onclick="renderSeguimiento()">Ver seguimiento</button>
             <button class="btn-csv" id="btnSegPdf" style="display:none;" onclick="descargarSeguimientoPDF()">📄 Bajar PDF</button>
         </div>
+        <div id="segLote" class="seg-lote">
+            <span>Marcar en lote:</span>
+            <select id="segLoteMedida"></select>
+            <button class="btn-csv" onclick="marcarSeguimientoMedida(true)">Marcar todas</button>
+            <button class="btn-csv" onclick="marcarSeguimientoMedida(false)">Quitar todas</button>
+        </div>
         <div id="segResultado"></div>
     </div>
 </div>
@@ -732,7 +742,7 @@
 <div id="modalDatosMaquina" class="modal">
     <div class="modal-content wide">
         <h2 style="margin-top:0;">Datos de máquina</h2>
-        <p class="manual-intro">Cargá lo que informó el operario al retirar la sierra de la máquina. Las hojas cortadas son obligatorias.</p>
+        <p class="manual-intro">Estas sierras están en seguimiento: cargá lo que informó el operario al retirarlas de la máquina. Las hojas cortadas son obligatorias.</p>
         <div id="dmCopiar" class="movs-controls" style="display:none;">
             <input type="number" min="0" id="dmHojasTodas" placeholder="Hojas (mismo valor para todas)">
             <button class="btn-csv" onclick="dmAplicarHojasATodas()">Aplicar a todas</button>
@@ -1622,7 +1632,8 @@
     // --- DATOS DE MÁQUINA (al retirar una sierra de máquina → Preparado) ---
     const TIPOS_FALLA = ['Diente roto', 'Desgaste', 'Vibración', 'Quemado', 'Otra'];
     let dmPendiente = null;
-    function requiereDatosMaquina(ctx, desde, hacia) { return ctx === 'metal' && desde === 'uso' && hacia === 'pendiente'; }
+    // Solo las sierras marcadas "en seguimiento" piden datos al salir de máquina; las demás pasan directo.
+    function requiereDatosMaquina(ctx, pieza, hacia) { return ctx === 'metal' && !!pieza && pieza.estado === 'uso' && hacia === 'pendiente' && !!pieza.seguimiento; }
 
     function pedirDatosMaquina(items, onOk) {
         dmPendiente = { items, onOk };
@@ -1682,6 +1693,7 @@
         diametros.forEach(d => (dbMetal[d] || []).forEach(p => codigos.push(p.id)));
         document.getElementById('segCodigos').innerHTML = codigos.sort().map(c => `<option value="${escHtml(c)}"></option>`).join('');
         document.getElementById('segCodigo').value = '';
+        document.getElementById('segLoteMedida').innerHTML = diametros.map(d => `<option value="${d}">${d} mm</option>`).join('');
         document.getElementById('segResultado').innerHTML = '';
         document.getElementById('btnSegPdf').style.display = 'none';
         segActual = null;
@@ -1734,7 +1746,9 @@
 
         document.getElementById('btnSegPdf').style.display = '';
         cont.innerHTML = `
-            <h3>Sierra ${escHtml(p.id)} — ${grupo} mm — <span class="tag tag-${CTX.metal.clase[p.estado] || 'baja'}">${escHtml(estadoTxt)}</span></h3>
+            <h3>Sierra ${escHtml(p.id)} — ${grupo} mm — <span class="tag tag-${CTX.metal.clase[p.estado] || 'baja'}">${escHtml(estadoTxt)}</span>
+                <button class="btn-csv btn-seg-toggle" onclick="toggleSeguimientoSierra()">${p.seguimiento ? '🔎 En seguimiento — quitar' : '🔎 Poner en seguimiento'}</button></h3>
+            ${p.seguimiento ? '<div class="manual-nota">Esta sierra está en seguimiento: al sacarla de máquina para preparar se piden las hojas cortadas y las fallas.</div>' : '<div class="manual-nota">Esta sierra no está en seguimiento: se pasa de máquina a Preparado sin pedir datos. Ponela en seguimiento si querés registrar hojas y fallas.</div>'}
             <div class="reportes-stats">
                 <div class="reportes-stat"><span class="reportes-stat-value">${p.afilados || 0}</span><span class="reportes-stat-label">Veces afilada</span></div>
                 <div class="reportes-stat"><span class="reportes-stat-value">${hojasTotal}</span><span class="reportes-stat-label">Hojas cortadas (cargadas)</span></div>
@@ -1775,6 +1789,34 @@
             columnStyles: { 0: { cellWidth: 34 }, 2: { cellWidth: 26 } }
         });
         doc.save(`seguimiento_${g.cod}_${new Date().toISOString().slice(0, 10)}.pdf`);
+    }
+
+    // --- MARCAR SIERRAS "EN SEGUIMIENTO" (piden datos de máquina al salir de máquina) ---
+    function toggleSeguimientoSierra() {
+        if (!puedeVerSeguimiento() || !segActual) return;
+        const r = buscarSierraPorCodigo(segActual.cod);
+        if (!r) return;
+        r.p.seguimiento = r.p.seguimiento ? false : true;
+        CTX.metal.guardarGrupo(r.grupo);
+        toast(r.p.seguimiento ? `Sierra ${r.p.id} en seguimiento` : `Sierra ${r.p.id} fuera de seguimiento`);
+        renderSeguimiento();
+        renderMetal();
+    }
+    function marcarSeguimientoMedida(marcar) {
+        if (!puedeVerSeguimiento()) return;
+        const d = Number(document.getElementById('segLoteMedida').value);
+        const afectadas = (dbMetal[d] || []).filter(p => p.estado !== 'baja' && !!p.seguimiento !== marcar);
+        if (!afectadas.length) { toast(marcar ? 'Todas las sierras de esa medida ya están en seguimiento.' : 'Ninguna sierra de esa medida está en seguimiento.', 'warn'); return; }
+        confirmar(marcar ? 'Marcar en seguimiento' : 'Quitar de seguimiento',
+            `${marcar ? 'Se van a marcar' : 'Se van a quitar'} ${afectadas.length} sierras de ${d} mm (sin contar las dadas de baja). ¿Confirmás?`,
+            () => {
+                afectadas.forEach(p => { p.seguimiento = marcar; });
+                CTX.metal.guardarGrupo(d);
+                cerrarModal('modalConfirm');
+                toast(`${afectadas.length} sierras ${marcar ? 'marcadas' : 'quitadas'} (${d} mm)`);
+                if (segActual) renderSeguimiento();
+                renderMetal();
+            });
     }
 
     // --- MEDIDAS Y RANGOS (solo quien tenga el permiso "medidas") ---
@@ -2020,7 +2062,7 @@
             );
             return;
         }
-        if (requiereDatosMaquina(ctx, pz.estado, nuevoEstado)) {
+        if (requiereDatosMaquina(ctx, pz, nuevoEstado)) {
             pedirDatosMaquina([{ grupo, cod }], (mapa) => ejecutarMovimientoGenerico(ctx, grupo, cod, nuevoEstado, mapa[`${grupo}__${cod}`]));
             return;
         }
@@ -2032,7 +2074,7 @@
         const p = buscarPieza(ctx, grupo, cod);
         if (!p) return;
         if (!puedeMover(ctx, p.estado, nuevoEstado)) { cerrarModal('modalConfirm'); toast('Tu usuario no puede hacer este cambio.', 'error'); return; }
-        if (requiereDatosMaquina(ctx, p.estado, nuevoEstado) && !datos) { toast('Faltan los datos de máquina.', 'error'); return; }
+        if (requiereDatosMaquina(ctx, p, nuevoEstado) && !datos) { toast('Faltan los datos de máquina.', 'error'); return; }
 
         const estadoAnterior = p.estado;
         const contadorAntes = p[cfg.contadorCampo] || 0;
@@ -2213,7 +2255,7 @@
         const cfg = CTX[ctx];
         const items = clavesSeleccion(ctx);
         if (!mapaDatos) {
-            const necesitan = items.filter(i => requiereDatosMaquina(ctx, i.p.estado, nuevoEstado) && transicionValida(ctx, i.p.estado, nuevoEstado));
+            const necesitan = items.filter(i => requiereDatosMaquina(ctx, i.p, nuevoEstado) && transicionValida(ctx, i.p.estado, nuevoEstado));
             if (necesitan.length) {
                 pedirDatosMaquina(necesitan.map(i => ({ grupo: i.grupo, cod: i.cod })), (m) => ejecutarLote(nuevoEstado, m));
                 return;
@@ -2224,7 +2266,7 @@
         items.forEach(({ grupo, p }) => {
             if (transicionValida(ctx, p.estado, nuevoEstado)) {
                 const datosMaq = mapaDatos ? mapaDatos[`${grupo}__${p.id}`] : undefined;
-                if (requiereDatosMaquina(ctx, p.estado, nuevoEstado) && !datosMaq) return; // sin datos no se mueve
+                if (requiereDatosMaquina(ctx, p, nuevoEstado) && !datosMaq) return; // sin datos no se mueve
                 const estadoAnterior = p.estado;
                 const contadorAntes = p[cfg.contadorCampo] || 0;
                 if (ctx === 'dia') {
@@ -2560,7 +2602,7 @@
         return `<tr class="row-${claseFila}">
             <td class="col-check td-check"><input type="checkbox" class="chk-fila" data-key="${key}" ${marcada ? 'checked' : ''} onchange="toggleSeleccionFila('${ctx}','${grupo}','${p.id}',this.checked)"></td>
             ${colGrupo}
-            <td class="td-cod" data-label="Código"><code>${p.id}</code></td>
+            <td class="td-cod" data-label="Código"><code>${p.id}</code>${p.seguimiento ? ' <span class="tag-seg" title="En seguimiento: al sacarla de máquina se piden las hojas cortadas">🔎</span>' : ''}</td>
             <td class="td-estado" data-label="Estado"><span class="tag tag-${claseFila}">${cfg.textoEstado[p.estado] || p.estado}</span></td>
             <td class="td-afilados" data-label="${ctx === 'metal' ? 'Afilados' : 'Veces afilada'}">🔁 ${contador}</td>
             <td class="td-hist" data-label="Hoja de vida"><button class="btn-hist" onclick="verHistorialGenerico('${ctx}','${grupo}','${p.id}')">Ver hoja</button></td>
